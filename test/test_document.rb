@@ -85,6 +85,28 @@ class TestDocument < JekyllUnitTest
       refute @document.data.key?("date")
     end
 
+    should "find next and previous docs after the collection is reordered" do
+      docs = @site.collections["methods"].docs
+      first, second, third = docs.first(3)
+
+      assert_equal second, first.next_doc
+      assert_nil first.previous_doc
+
+      docs.reverse!
+
+      assert_nil first.next_doc
+      assert_equal second, first.previous_doc
+      assert_equal first, second.next_doc
+      assert_equal third, second.previous_doc
+    end
+
+    should "have no next or previous doc when not in its collection" do
+      orphan = Document.new(@document.path, :site => @site, :collection => @document.collection)
+
+      assert_nil orphan.next_doc
+      assert_nil orphan.previous_doc
+    end
+
     should "be jsonify-able" do
       page_json = @document.to_liquid.to_json
       parsed = JSON.parse(page_json)

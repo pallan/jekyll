@@ -378,13 +378,13 @@ module Jekyll
     end
 
     def next_doc
-      pos = collection.docs.index { |post| post.equal?(self) }
+      pos = position_in_collection
       collection.docs[pos + 1] if pos && pos < collection.docs.length - 1
     end
 
     def previous_doc
-      pos = collection.docs.index { |post| post.equal?(self) }
-      collection.docs[pos - 1] if pos && pos.positive?
+      pos = position_in_collection
+      collection.docs[pos - 1] if pos&.positive?
     end
 
     def trigger_hooks(hook_name, *args)
@@ -453,7 +453,25 @@ module Jekyll
       merge_data!({ "tags" => tags })
     end
 
+    protected
+
+    attr_writer :position_in_collection
+
     private
+
+    # Indexes every sibling in one pass so next/previous across a collection is O(n), not O(n^2).
+    # The cached slot is re-validated because plugins may sort or append to collection.docs.
+    def position_in_collection
+      docs = collection.docs
+      return @position_in_collection if cached_position_valid?(docs)
+
+      docs.each_with_index { |doc, index| doc.position_in_collection = index }
+      @position_in_collection if cached_position_valid?(docs)
+    end
+
+    def cached_position_valid?(docs)
+      @position_in_collection && docs[@position_in_collection].equal?(self)
+    end
 
     def merge_categories!(other)
       if other.key?("categories") && !other["categories"].nil?
